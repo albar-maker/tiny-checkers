@@ -1,123 +1,132 @@
-import json,os,sys,urllib.request as r
-U=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("no env")
-F="abcdefgh"
-def P(p,b):
- q=r.Request(U+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})
- try:
-  with r.urlopen(q) as s:return json.load(s)
- except Exception as e:sys.exit(str(e))
-N=[]
+import os,json,urllib.request as u
+U=os.environ['MAKEFUN_ENV_URL']
+D=[(1,1),(1,-1),(-1,1),(-1,-1)]
+S=[[]for _ in range(32)];J=[[]for _ in range(32)];M=[[0]*32 for _ in range(32)]
 for i in range(32):
- x=i//4;y=(i%4)*2+x%2;d=[]
- for a in(-1,1):
-  for c in(-1,1):
-   u=x+a;v=y+c
-   if 0<=u<8 and 0<=v<8:
-    j=u*4+(v-u%2)//2;w=x+2*a;z=y+2*c;k=w*4+(z-w%2)//2 if 0<=w<8 and 0<=z<8 else -1;d.append((j,k))
- N.append(d)
-def sq(i):return F[(i%4)*2+(i//4)%2]+str(i//4+1)
-def nm(m):return "".join(sq(i) for i in m[0])
-def gen(b,s):
- me=(1,2) if s==0 else(3,4);fo=(3,4) if s==0 else(1,2);fw=1 if s==0 else-1;cp=[];qu=[]
- def jp(i,pth,cap,p):
-  ex=0
-  for j,k in N[i]:
-   if k>=0 and b[j] in fo and b[k]==0 and(p in(2,4)or k//4-i//4==2*fw):
-    ex=1;v=b[j];b[j]=0;b[i]=0;b[k]=p
-    if(p==1 and k//4==7)or(p==3 and k//4==0):cp.append((pth+(k,),cap+((j,v),),1))
-    else:jp(k,pth+(k,),cap+((j,v),),p)
-    b[j]=v;b[i]=p;b[k]=0
-  if not ex and cap:cp.append((pth,cap,0))
- for i,p in enumerate(b):
-  if p in me:
-   jp(i,(i,),(),p)
-   for j,k in N[i]:
-    if b[j]==0 and(p in(2,4)or j//4-i//4==fw):
-     qu.append(((i,j),(),1 if(p==1 and j//4==7)or(p==3 and j//4==0)else 0))
- return cp if cp else qu
-def ap(b,m):
- p=b[m[0][0]];b[m[0][0]]=0
- for c,v in m[1]:b[c]=0
- b[m[0][-1]]=p+1 if m[2] else p
- return p
-def un(b,m,p):
- b[m[0][-1]]=0;b[m[0][0]]=p
- for c,v in m[1]:b[c]=v
+ r=i//4;f=2*(i%4)+(r&1)
+ for a,b in D:
+  x,y=r+a,f+b
+  if 0<=x<8 and 0<=y<8:
+   t=x*4+(y-(x&1))//2;S[i].append(t);x+=a;y+=b
+   if 0<=x<8 and 0<=y<8:
+    c=x*4+(y-(x&1))//2;J[i].append((t,c));M[i][c]=t
+def nm(i):
+ r=i//4;return chr(97+2*(i%4)+(r&1))+str(r+1)
+def cp(b,s,i,p,r):
+ f=0
+ for m,t in J[i]:
+  if b[m]*s<0 and not b[t] and (abs(b[i])==2 or (t//4-i//4)*s>0):
+   f=1;q=b[m];v=b[i];b[i]=0;b[m]=0
+   if abs(v)==1 and (t>27 if s>0 else t<4):r.append(p+[t])
+   else:
+    b[t]=v;cp(b,s,t,p+[t],r);b[t]=0
+   b[m]=q;b[i]=v
+ if not f and len(p)>1:r.append(p)
+def cg(b,s):
+ r=[]
+ for i in range(32):
+  if b[i]*s>0:cp(b,s,i,[i],r)
+ return r
+def gn(b,s):
+ r=cg(b,s)
+ if r:return r
+ for i in range(32):
+  v=b[i]
+  if v*s>0:
+   for t in S[i]:
+    if not b[t] and (abs(v)==2 or (t//4-i//4)*s>0):r.append([i,t])
+ return r
+def do(b,p):
+ q=b[:];v=q[p[0]];q[p[0]]=0
+ for a,c in zip(p,p[1:]):
+  if abs(c-a)>5:q[M[a][c]]=0
+ e=p[-1]
+ if abs(v)==1 and (e>27 if v>0 else e<4):v*=2
+ q[e]=v;return q
 def ev(b,s):
- t=0;C=(9,10,13,14,17,18,21,22)
+ v=0
  for i,p in enumerate(b):
-  if p==1:t+=100+(i//4)**2//2+(6 if i<4 else 0)
-  elif p==2:t+=300+(8 if i in C else 0)
-  elif p==3:t-=100+(7-i//4)**2//2+(6 if i>=28 else 0)
-  elif p==4:t-=300+(8 if i in C else 0)
- return t if s==0 else-t
-T={};ND=[0];BG=30000;KL=[[]for _ in range(64)]
-class D(Exception):pass
-def qs(b,s,a,be,pl):
- ND[0]+=1
- if ND[0]>BG:raise D
- st=ev(b,s)
- if st>=be:return be
- if st>a:a=st
- ms=gen(b,s)
- if not ms:return-9999+pl
- if not ms[0][1]:
-  ms=[m for m in ms if m[2]]
-  if not ms:return a
- for m in ms:
-  p=ap(b,m);v=-qs(b,1-s,-be,-a,pl+1);un(b,m,p)
-  if v>=be:return be
+  if p==1:v+=100+7*(i//4)+(6 if i<4 else 0)
+  elif p==-1:v-=100+7*(7-i//4)+(6 if i>27 else 0)
+  elif p==2:v+=175
+  elif p==-2:v-=175
+ return v*s
+T={};N=0;NB=12000
+class X(Exception):pass
+def q(b,s,a,e,pl,m):
+ global N
+ v=ev(b,s)
+ if v>=e:return v
+ if v>a:a=v
+ if len(m[0])<3:return a
+ for p in m:
+  N+=1
+  if N>NB:raise X
+  c=do(b,p);n=gn(c,-s)
+  v=9998-pl if not n else -q(c,-s,-e,-a,pl+1,n)
+  if v>=e:return v
   if v>a:a=v
  return a
-def sr(b,s,d,a,be,pl,nc):
- ND[0]+=1
- if ND[0]>BG:raise D
- if nc>=40:return 0
- if d<=0:return qs(b,s,a,be,pl)
- ms=gen(b,s)
- if not ms:return-9999+pl
- ky=(bytes(b),s,nc);e=T.get(ky);bm=None
- if e and e[0]>=d:
-  if e[2]==0:return e[1]
-  if e[2]==1:a=max(a,e[1])
-  elif e[2]==2:be=min(be,e[1])
-  if a>=be:return e[1]
-  bm=e[3]
- if bm:ms.sort(key=lambda m:m[0]!=bm)
- else:ms.sort(key=lambda m:(0 if m[0] in KL[pl] else 1,-len(m[1])))
- a0=a;bv=-10**9
- for m in ms:
-  p=ap(b,m);v=-sr(b,1-s,d-1,-be,-a,pl+1,0 if m[1] else nc+1);un(b,m,p)
-  if v>bv:bv=v;bm=m[0]
+def sr(b,s,d,a,e,pl):
+ global N
+ N+=1
+ if N>NB:raise X
+ k=(tuple(b),s);z=T.get(k)
+ if z and z[0]>=d:
+  if z[2]==0:return z[1]
+  if z[2]==1 and z[1]>=e:return z[1]
+  if z[2]==2 and z[1]<=a:return z[1]
+ m=gn(b,s)
+ if not m:return -9999+pl
+ if d<1:return q(b,s,a,e,pl,m)
+ a0=a;bs=-99999;bp=m[0]
+ m.sort(key=len,reverse=True)
+ if z and z[3] in m:m.remove(z[3]);m.insert(0,z[3])
+ for p in m:
+  v=-sr(do(b,p),-s,d-1,-e,-a,pl+1)
+  if v>bs:bs=v;bp=p
   if v>a:a=v
-  if a>=be:
-   if not m[1] and pl<64 and m[0] not in KL[pl]:
-    KL[pl].insert(0,m[0]);del KL[pl][2:]
-   break
- T[ky]=(d,bv,2 if bv<=a0 else 1 if bv>=be else 0,bm)
- return bv
-def ch(b,s,legal,nc):
- if len(legal)==1:return legal[0]
- gm={nm(m):m for m in gen(b,s)}
- ND[0]=0;best=legal[0]
- try:
-  for d in range(1,13):
-   db=legal[0];dv=-10**9;legal.sort(key=lambda mv:mv!=best)
-   for mv in legal:
-    m=gm.get(mv)
-    if not m:continue
-    p=ap(b,m);v=-sr(b,1-s,d-1,-10**9,10**9,1,0 if m[1] else nc+1);un(b,m,p)
-    if v>dv:dv=v;db=mv
-   best=db
- except D:pass
+  if a>=e:break
+ T[k]=(d,bs,1 if a>=e else 2 if bs<=a0 else 0,bp)
+ return bs
+def th(b,s,ms):
+ global N
+ if len(ms)<2:return ms[0]
+ best=ms[0]
+ for d in range(1,14):
+  N=0
+  try:
+   a=-99999;sc=[]
+   if d==1:ms.sort(key=len,reverse=True)
+   for p in ms:
+    v=-sr(do(b,p),-s,d-1,-99999,-a,1)
+    sc.append((v,p))
+    if v>a:a=v
+   sc.sort(key=lambda x:-x[0]);best=sc[0][1];ms=[p for v,p in sc]
+  except X:break
  return best
-def parse(pos):
- f=pos.split();b=[0]*32;mp={".":0,"b":1,"B":2,"w":3,"W":4}
- for i,c in enumerate(f[0]):b[i]=mp[c]
- return b,0 if f[1]=="b" else 1,int(f[2])
-while 1:
- g=P("/game",{})
- if g["status"]=="done":break
- while g["status"]=="your_move":
-  b,s,nc=parse(g["position"])
-  g=P("/move",{"game":g["game"],"move":ch(b,s,g["legal_moves"],nc)})
+def ch(b,s,lm):
+ ms=gn(b,s)
+ if not ms:return lm[0] if lm else ''
+ if len(ms)==1:return ''.join(map(nm,ms[0]))
+ t=''.join(map(nm,th(b,s,ms)))
+ return t if t in lm else lm[0]
+def post(p,d):
+ q=u.Request(U+p,data=json.dumps(d).encode(),headers={'Content-Type':'application/json'})
+ try:return json.load(u.urlopen(q))
+ except Exception as e:
+  try:return json.load(e)
+  except Exception:return {}
+def main():
+ while 1:
+  g=post('/game',{})
+  if g.get('status')=='done':break
+  while g.get('status')=='your_move':
+   p=g['position'].split();b=[0]*32
+   for i,c in enumerate(p[0]):b[i]={'b':1,'B':2,'w':-1,'W':-2}.get(c,0)
+   s=1 if p[1]=='b' else -1
+   lm=g.get('legal_moves') or []
+   if not lm:
+    post('/resign',{'game':g['game']});break
+   g=post('/move',{'game':g['game'],'move':ch(b,s,lm)})
+if __name__=='__main__':main()
